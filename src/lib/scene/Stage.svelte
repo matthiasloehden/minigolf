@@ -16,6 +16,7 @@
   import { userProfile } from "$lib/stores/profile";
 
   import Player from "./Player.svelte";
+  import RemotePlayer from "./RemotePlayer.svelte";
   import PlayerController from "./PlayerController.svelte";
   import Ground from "./Ground.svelte";
   import Bumper from "./obstacles/Bumper.svelte";
@@ -39,6 +40,7 @@
   export let controlPoints;
   export let blocks = [];
   export let theme = "clear";
+  export let remotePlayers = [];
 
   export let groundFriction = 0.75;
   export let groundRestitution = 0.75;
@@ -302,14 +304,26 @@
       on:moved={(ev) => {
         playerPosition = ev.detail;
         canSelectPlayer = false;
+        dispatch("ballmoved", ev.detail);
       }}
       on:stopped={(ev) => {
         const position = ev.detail;
         respawnPoints.push([...position]);
         respawnPoints = respawnPoints;
         canSelectPlayer = true;
+        dispatch("ballstopped", position);
       }}
     />
+
+    {#each remotePlayers as remote (remote.peerId)}
+      {#if remote.position}
+        <RemotePlayer
+          position={remote.position}
+          size={ballSize}
+          color={remote.color}
+        />
+      {/if}
+    {/each}
 
     <!-- Shot controller — only visible when ball is at rest -->
     {#if player && canSelectPlayer}

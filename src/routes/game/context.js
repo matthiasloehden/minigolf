@@ -10,5 +10,6 @@ export function useGame() {
         course: writable(null),
         current: writable(null),
         shots: writable(null),
+        roomId: writable(null),
       });
 }
