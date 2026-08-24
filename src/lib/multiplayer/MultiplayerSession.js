@@ -54,15 +54,18 @@ export class MultiplayerSession {
     ];
   }
 
-  async connect({ roomId, peerId }) {
-    if (!roomId || !peerId) {
-      throw new Error("roomId and peerId are required");
+  async connect({ roomId, peerId } = {}) {
+    if (!roomId) {
+      throw new Error("roomId is required");
     }
 
-    this.peerId = peerId;
-
     try {
-      await this.transport.connect({ roomId, peerId });
+      const connection = await this.transport.connect({ roomId, peerId });
+      this.peerId = connection?.peerId ?? peerId;
+
+      if (!this.peerId) {
+        throw new Error("Transport did not provide a peer identity");
+      }
     } catch (error) {
       this.peerId = null;
       throw error;

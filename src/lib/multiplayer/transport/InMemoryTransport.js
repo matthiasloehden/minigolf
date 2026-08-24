@@ -106,6 +106,7 @@ export class InMemoryTransport extends MultiplayerTransport {
     try {
       this.network.join(this);
       this._setState(CONNECTION_STATE.CONNECTED);
+      return { peerId };
     } catch (error) {
       this.roomId = null;
       this.peerId = null;

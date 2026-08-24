@@ -19,6 +19,9 @@ export const DELIVERY = Object.freeze({
  *
  * Reliable delivery is ordered while connected. Realtime delivery is best-effort
  * and may discard stale data. Disconnect recovery is handled by the session.
+ *
+ * connect() resolves with the transport-assigned peer identity. Implementations
+ * may honor a requested peerId, but callers must use the returned identity.
  */
 export class MultiplayerTransport {
   async connect(_options) {

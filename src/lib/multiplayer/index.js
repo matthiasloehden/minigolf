@@ -11,3 +11,5 @@ export {
   DELIVERY,
   MultiplayerTransport,
 } from "./transport/MultiplayerTransport.js";
+
+export { TrysteroTransport } from "./transport/TrysteroTransport.js";
