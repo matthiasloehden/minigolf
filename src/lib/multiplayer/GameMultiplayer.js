@@ -4,6 +4,7 @@ import { CONNECTION_STATE } from "./transport/MultiplayerTransport.js";
 export const GAME_MESSAGE = Object.freeze({
   PLAYER_STATE: "game.player-state",
   BALL_POSITION: "game.ball-position",
+  STATE_REQUEST: "game.state-request",
 });
 
 const SNAPSHOT_VERSION = 1;
@@ -16,7 +17,8 @@ const DEFAULT_REALTIME_INTERVAL_MS = 100;
  */
 export class GameMultiplayer {
   constructor({
-    transport,
+    transport = null,
+    session = null,
     getLocalState,
     onRemoteState = () => {},
     onRemoteLeft = () => {},
@@ -29,6 +31,9 @@ export class GameMultiplayer {
     if (!Number.isFinite(realtimeIntervalMs) || realtimeIntervalMs < 0) {
       throw new RangeError("realtimeIntervalMs must be a non-negative number");
     }
+    if (Boolean(transport) === Boolean(session)) {
+      throw new Error("Provide exactly one of transport or session");
+    }
 
     this.getLocalState = getLocalState;
     this.onRemoteState = onRemoteState;
@@ -36,10 +41,13 @@ export class GameMultiplayer {
     this.now = now;
     this.realtimeIntervalMs = realtimeIntervalMs;
     this.lastRealtimeSentAt = -Infinity;
+    this.localBallSequence = 0;
+    this.remoteBallSequences = new Map();
     this.remoteStates = new Map();
     this.stateListeners = new Set();
+    this.ownsSession = !session;
 
-    this.session = new MultiplayerSession({
+    this.session = session ?? new MultiplayerSession({
       transport,
       getSnapshot: () => this._createSnapshot(),
       applySnapshot: (snapshot) => this._applySnapshot(snapshot),
@@ -62,19 +70,29 @@ export class GameMultiplayer {
   }
 
   async connect({ roomId, peerId } = {}) {
-    await this.session.connect({ roomId, peerId });
+    if (this.ownsSession) {
+      await this.session.connect({ roomId, peerId });
+    } else if (!this.session.peerId) {
+      throw new Error("Shared multiplayer session must already be connected");
+    }
+
     this.publishState();
+    this.session.sendReliable(GAME_MESSAGE.STATE_REQUEST, {});
     return this.peerId;
   }
 
   async disconnect() {
-    await this.session.disconnect();
+    if (this.ownsSession) {
+      await this.session.disconnect();
+    }
     this._clearRemoteStates();
   }
 
   async dispose() {
     try {
-      await this.session.dispose();
+      if (this.ownsSession) {
+        await this.session.dispose();
+      }
     } finally {
       for (const unsubscribe of this.unsubscribe.splice(0)) {
         unsubscribe();
@@ -105,20 +123,23 @@ export class GameMultiplayer {
     return true;
   }
 
-  publishBallPosition(position, hole) {
+  publishBallPosition(position, hole, { force = false } = {}) {
     if (!this.peerId) {
       return false;
     }
 
     const now = this.now();
-    if (now - this.lastRealtimeSentAt < this.realtimeIntervalMs) {
+    if (!force && now - this.lastRealtimeSentAt < this.realtimeIntervalMs) {
       return false;
     }
 
     this.lastRealtimeSentAt = now;
+    this.localBallSequence += 1;
     this.session.sendRealtime(GAME_MESSAGE.BALL_POSITION, {
       position: normalizePosition(position),
       hole: normalizeHole(hole),
+      sequence: this.localBallSequence,
+      sampledAt: now,
     });
     return true;
   }
@@ -130,28 +151,44 @@ export class GameMultiplayer {
   }
 
   _handlePeerLeft(peerId) {
+    this.remoteBallSequences.delete(peerId);
     if (!this.remoteStates.delete(peerId)) {
       return;
     }
     this.onRemoteLeft(peerId);
   }
 
-  _handleMessage({ message }) {
+  _handleMessage({ message, from }) {
     try {
+      if (message.type === GAME_MESSAGE.STATE_REQUEST) {
+        this.publishState({ to: from });
+        return;
+      }
+
       if (message.type === GAME_MESSAGE.PLAYER_STATE) {
-        this._setRemoteState(
-          message.senderId,
-          normalizePlayerState(message.payload),
-        );
+        const current = this.remoteStates.get(message.senderId);
+        this._setRemoteState(message.senderId, {
+          ...normalizePlayerState(message.payload),
+          sequence: current?.sequence ?? 0,
+          sampledAt: current?.sampledAt ?? null,
+        });
         return;
       }
 
       if (message.type === GAME_MESSAGE.BALL_POSITION) {
+        const sequence = normalizeSequence(message.payload?.sequence);
+        const lastSequence =
+          this.remoteBallSequences.get(message.senderId) ?? 0;
+        if (sequence <= lastSequence) return;
+
+        this.remoteBallSequences.set(message.senderId, sequence);
         const current = this.remoteStates.get(message.senderId) ?? emptyPlayerState();
         this._setRemoteState(message.senderId, {
           ...current,
           position: normalizePosition(message.payload?.position),
           hole: normalizeHole(message.payload?.hole),
+          sequence,
+          sampledAt: normalizeSampledAt(message.payload?.sampledAt),
         });
       }
     } catch {
@@ -214,6 +251,7 @@ export class GameMultiplayer {
   _clearRemoteStates() {
     const peerIds = [...this.remoteStates.keys()];
     this.remoteStates.clear();
+    this.remoteBallSequences.clear();
     for (const peerId of peerIds) {
       this.onRemoteLeft(peerId);
     }
@@ -233,6 +271,8 @@ function emptyPlayerState() {
     shots: [],
     completed: false,
     color: "#FF0000",
+    sequence: 0,
+    sampledAt: null,
   };
 }
 
@@ -282,4 +322,18 @@ function normalizePosition(value) {
     throw new TypeError("Position must contain three finite numbers");
   }
   return [...value];
+}
+
+function normalizeSequence(value) {
+  if (!Number.isSafeInteger(value) || value < 1) {
+    throw new TypeError("Ball sequence must be a positive integer");
+  }
+  return value;
+}
+
+function normalizeSampledAt(value) {
+  if (!Number.isFinite(value) || value < 0) {
+    throw new TypeError("Ball sample time must be a non-negative finite number");
+  }
+  return value;
 }

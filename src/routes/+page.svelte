@@ -53,6 +53,13 @@
       </button>
 
       <button
+        on:click={() => goto("/multiplayer")}
+        class="w-full py-4 rounded-full font-black text-xl tracking-widest bg-[#7ACC52] hover:bg-[#68B845] border-2 border-white shadow-lg text-white hover:scale-[1.02] active:scale-95 transition-all cursor-pointer"
+      >
+        MULTIPLAYER
+      </button>
+
+      <button
         on:click={() => modalStore.trigger(modal)}
         class="w-full py-3 flex justify-center items-center gap-3 rounded-full font-bold text-lg tracking-wider bg-[#4A4A4A] hover:bg-[#333333] border-2 border-white shadow-md text-white hover:scale-[1.02] active:scale-95 transition-all cursor-pointer"
       >

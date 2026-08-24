@@ -16,6 +16,8 @@
   import StageCompleteModal from "./modal/StageCompleteModal.svelte";
   import { useGame } from "../context";
 
+  export let multiplayerSession = null;
+
   const { course, current, shots, roomId } = useGame();
   const debug = $page.url.searchParams.has("debug");
 
@@ -66,12 +68,10 @@
   }
 
   async function startMultiplayer(activeRoomId) {
-    const transport = new TrysteroTransport({
-      appId: "minigolfmania",
-    });
-
     multiplayer = new GameMultiplayer({
-      transport,
+      ...(multiplayerSession
+        ? { session: multiplayerSession }
+        : { transport: new TrysteroTransport({ appId: "minigolfmania" }) }),
       getLocalState: localState,
       onRemoteState: (peerId, state) => {
         const player = { peerId, ...state };
@@ -98,6 +98,7 @@
 
     try {
       await multiplayer.connect({ roomId: activeRoomId });
+      multiplayerState = multiplayer.state;
     } catch (error) {
       console.error("Failed to connect multiplayer room", error);
       multiplayerState = "disconnected";
@@ -114,7 +115,11 @@
     course={$course}
     current={$current}
     {remotePlayers}
-    on:completed={() => {
+    on:completed={(event) => {
+      if (Array.isArray(event.detail)) {
+        localBallPosition = [...event.detail];
+        multiplayer?.publishBallPosition(localBallPosition, $current, { force: true });
+      }
       modal = "completed";
       publishState();
     }}
@@ -128,6 +133,7 @@
     }}
     on:ballstopped={(event) => {
       localBallPosition = [...event.detail];
+      multiplayer?.publishBallPosition(localBallPosition, $current, { force: true });
       publishState();
     }}
   />

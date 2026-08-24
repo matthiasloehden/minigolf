@@ -1,15 +1,12 @@
 <script>
   import { T } from "@threlte/core";
-  import { AutoColliders, Collider, RigidBody } from "@threlte/rapier";
-  import { createEventDispatcher } from "svelte";
+  import { Collider, RigidBody } from "@threlte/rapier";
   import {
     DataTexture,
     RGBAFormat,
     NearestFilter,
     RepeatWrapping,
   } from "three";
-
-  const dispatch = createEventDispatcher();
 
   // Create a 2x2 checkerboard texture for grass
   const checkerData = new Uint8Array([
@@ -39,16 +36,13 @@
   checkerTexture.needsUpdate = true;
 </script>
 
-<!-- Infinite ground plane — cheapest possible Rapier collider (halfspace) -->
-<RigidBody type="fixed" position={[0, -1, 0]}>
-  <!-- Halfspace normal points up (Y+) -->
-  <Collider
-    shape="halfspace"
-    args={[{ x: 0, y: 1, z: 0 }]}
-    collisionGroups={0x0001FFFF}
-    on:contact={() => dispatch("outofbounds")}
-  />
-</RigidBody>
+<!-- Rapier/Threlte does not expose a halfspace collider in this version. A large,
+     thin fixed cuboid gives the same practical floor behavior for the course. -->
+<T.Group position={[0, -1, 0]}>
+  <RigidBody type="fixed">
+    <Collider shape="cuboid" args={[500, 0.05, 500]} />
+  </RigidBody>
+</T.Group>
 
 <!-- Visual ground mesh (no physics, pure visuals) -->
 <T.Mesh position={[0, -1.05, 0]} receiveShadow>

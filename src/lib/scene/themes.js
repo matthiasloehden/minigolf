@@ -1,7 +1,6 @@
 export const themes = {
   clear: {
     name: "Clear Day",
-    preset: "apartment", // using apartment HDRI as a bright clear day lighting
     ambientColor: "#ffffff",
     ambientIntensity: 0.6,
     dirColor: "#ffffff",
@@ -14,7 +13,6 @@ export const themes = {
   },
   sunset: {
     name: "Sunset",
-    preset: "sunset",
     ambientColor: "#ff9966",
     ambientIntensity: 0.8,
     dirColor: "#ffcc88",
@@ -27,7 +25,6 @@ export const themes = {
   },
   night: {
     name: "Night",
-    preset: "night",
     ambientColor: "#223355",
     ambientIntensity: 0.7,
     dirColor: "#88aaff",
@@ -40,7 +37,6 @@ export const themes = {
   },
   vaporwave: {
     name: "Vaporwave",
-    preset: "city",
     ambientColor: "#aa00ff",
     ambientIntensity: 1.0,
     dirColor: "#00ffff",
