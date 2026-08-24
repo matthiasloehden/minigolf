@@ -4,6 +4,7 @@
 
   export let course;
   export let current;
+  export let remotePlayers = [];
 
   interactivity();
 </script>
@@ -13,9 +14,14 @@
     <Stage 
       controlPoints={hole.controlPoints} 
       blocks={hole.blocks || []}
-      theme={course.theme || "clear"} 
-      on:completed 
-      on:hit 
+      theme={course.theme || "clear"}
+      remotePlayers={remotePlayers.filter(
+        (player) => player.hole === current && player.position,
+      )}
+      on:completed
+      on:hit
+      on:ballmoved
+      on:ballstopped
     />
   {/if}
 {/each}

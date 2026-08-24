@@ -1,4 +1,5 @@
 export { MultiplayerSession } from "./MultiplayerSession.js";
+export { GAME_MESSAGE, GameMultiplayer } from "./GameMultiplayer.js";
 export {
   PROTOCOL_VERSION,
   ProtocolError,

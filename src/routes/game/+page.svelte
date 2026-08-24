@@ -15,6 +15,7 @@
   let current = 0;
   let loading = false;
   let courses = data.courses;
+  let roomCode = "";
 
   onMount(async () => {
     try {
@@ -27,7 +28,7 @@
     }
   });
 
-  const { course, current: currentHole, shots } = useGame();
+  const { course, current: currentHole, shots, roomId } = useGame();
 
   $: if ($user !== undefined && $page.url.searchParams.get("courseId") && !$course && !loading) {
     const courseId = $page.url.searchParams.get("courseId");
@@ -72,7 +73,7 @@
       });
   }
 
-  async function startGame() {
+  async function startGame(multiplayerRoomId = null) {
     loading = true;
     let selected = courses[current];
     if (selected.isCampaign && !selected.holes) {
@@ -92,7 +93,33 @@
     $currentHole = 0;
     $course = selected;
     $shots = selected.holes.map((_) => 0);
+    $roomId = multiplayerRoomId;
     loading = false;
+  }
+
+  function createRoom() {
+    roomCode = createRoomCode();
+    startGame(roomCode);
+  }
+
+  function joinRoom() {
+    const normalized = normalizeRoomCode(roomCode);
+    if (!normalized) return;
+    roomCode = normalized;
+    startGame(normalized);
+  }
+
+  function normalizeRoomCode(value) {
+    return value.trim().toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
+  }
+
+  function createRoomCode() {
+    const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    const bytes = new Uint8Array(6);
+    crypto.getRandomValues(bytes);
+    return [...bytes]
+      .map((value) => alphabet[value % alphabet.length])
+      .join("");
   }
 
   async function quitGame() {
@@ -105,6 +132,7 @@
     $currentHole = null;
     $course = null;
     $shots = null;
+    $roomId = null;
     loading = false;
   }
 </script>
@@ -266,7 +294,7 @@
 
           <button
             class="flex-1 py-4 rounded-full font-black text-xl tracking-widest bg-gradient-to-b from-[#F6A655] to-[#E57300] text-white shadow-lg hover:scale-[1.02] active:scale-[0.98] transition-all cursor-pointer border-2 border-white/20"
-            on:click={startGame}
+            on:click={() => startGame()}
           >
             PLAY NOW
           </button>
@@ -278,6 +306,36 @@
           >
             <img src="/icons/arrow_right.svg" alt="Next" class="w-6 h-6" />
           </button>
+        </div>
+
+        <div
+          class="w-full rounded-2xl bg-white/40 border border-white/50 p-4 space-y-3"
+        >
+          <div class="text-center text-xs font-black uppercase tracking-widest text-[#4A4A4A]/60">
+            Play with friends
+          </div>
+          <input
+            bind:value={roomCode}
+            on:input={() => (roomCode = normalizeRoomCode(roomCode))}
+            maxlength="6"
+            placeholder="ROOM CODE"
+            class="input w-full rounded-xl bg-white/80 text-center font-mono font-black tracking-[0.25em] text-[#4A4A4A]"
+          />
+          <div class="grid grid-cols-2 gap-3">
+            <button
+              on:click={createRoom}
+              class="py-3 rounded-xl bg-[#4A4A4A] text-white font-black text-sm tracking-wider"
+            >
+              CREATE ROOM
+            </button>
+            <button
+              on:click={joinRoom}
+              disabled={!normalizeRoomCode(roomCode)}
+              class="py-3 rounded-xl bg-[#7ACC52] disabled:opacity-40 text-white font-black text-sm tracking-wider"
+            >
+              JOIN ROOM
+            </button>
+          </div>
         </div>
       </div>
     </div>
