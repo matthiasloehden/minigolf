@@ -94,3 +94,73 @@ test("disconnect removes the remote player", async () => {
 
   assert.deepEqual(removed, ["bob"]);
 });
+
+test("realtime ball updates carry monotonic sequence numbers and ignore stale packets", async () => {
+  const network = new InMemoryNetwork();
+  let now = 1_000;
+  const received = [];
+
+  const alice = new GameMultiplayer({
+    transport: new InMemoryTransport(network),
+    getLocalState: () => state(),
+    now: () => now,
+    realtimeIntervalMs: 0,
+  });
+  const bob = new GameMultiplayer({
+    transport: new InMemoryTransport(network),
+    getLocalState: () => state(),
+    onRemoteState: (_peerId, value) => received.push(value),
+  });
+
+  await alice.connect({ roomId: "room", peerId: "alice" });
+  await bob.connect({ roomId: "room", peerId: "bob" });
+
+  received.length = 0;
+  alice.publishBallPosition([1, 0, 0], 0);
+  now += 100;
+  alice.publishBallPosition([2, 0, 0], 0);
+
+  const latest = received.at(-1);
+  assert.equal(latest.sequence, 2);
+  assert.equal(latest.sampledAt, 1_100);
+  assert.deepEqual(latest.position, [2, 0, 0]);
+
+  alice.session.sendRealtime("game.ball-position", {
+    position: [99, 0, 0],
+    hole: 0,
+    sequence: 1,
+    sampledAt: 1_050,
+  });
+
+  assert.deepEqual(received.at(-1).position, [2, 0, 0]);
+});
+
+test("forced final ball position bypasses the realtime throttle", async () => {
+  const network = new InMemoryNetwork();
+  let now = 1_000;
+  let bobState = null;
+
+  const alice = new GameMultiplayer({
+    transport: new InMemoryTransport(network),
+    getLocalState: () => state(),
+    now: () => now,
+    realtimeIntervalMs: 100,
+  });
+  const bob = new GameMultiplayer({
+    transport: new InMemoryTransport(network),
+    getLocalState: () => state(),
+    onRemoteState: (_peerId, value) => {
+      bobState = value;
+    },
+  });
+
+  await alice.connect({ roomId: "room", peerId: "alice" });
+  await bob.connect({ roomId: "room", peerId: "bob" });
+
+  assert.equal(alice.publishBallPosition([1, 0, 0], 0), true);
+  now += 20;
+  assert.equal(alice.publishBallPosition([2, 0, 0], 0), false);
+  assert.equal(alice.publishBallPosition([3, 0, 0], 0, { force: true }), true);
+  assert.deepEqual(bobState.position, [3, 0, 0]);
+  assert.equal(bobState.sequence, 2);
+});

@@ -1,16 +1,10 @@
 <script>
   import { createEventDispatcher } from "svelte";
 
-  import { MeshStandardMaterial, RepeatWrapping, Raycaster, Vector3 } from "three";
+  import { Raycaster, Vector3 } from "three";
 
   import { T, forwardEventHandlers, useFrame, useThrelte } from "@threlte/core";
-  import {
-    OrbitControls,
-    Suspense,
-    useSuspense,
-    useTexture,
-    Environment,
-  } from "@threlte/extras";
+  import { OrbitControls, Suspense } from "@threlte/extras";
   import { AutoColliders, RigidBody } from "@threlte/rapier";
   import { sfx } from "$lib/stores/audio";
   import { userProfile } from "$lib/stores/profile";
@@ -50,9 +44,6 @@
   export let wallRestitution = 0.95;
 
   let ballSize = 0.1;
-  let tileHeight = 0.5;
-
-  let camera;
   let controls;
 
   const spawn =
@@ -159,7 +150,6 @@
 <T.PerspectiveCamera
   makeDefault
   fov={70}
-  bind:ref={camera}
   on:create={({ ref }) => {
     if (controlPoints && controlPoints.length > 1) {
       const p0 = controlPoints[0].position;
@@ -279,7 +269,7 @@
         on:sensorenter={() => {
           if (player) player.setEnabled(false);
           sfx.play("/sounds/applause.wav", 1.0);
-          dispatch("completed");
+          dispatch("completed", [...playerPosition]);
         }}
       >
         <T.Mesh position={endPos}>
@@ -319,6 +309,8 @@
       {#if remote.position}
         <RemotePlayer
           position={remote.position}
+          sequence={remote.sequence ?? 0}
+          sampledAt={remote.sampledAt ?? null}
           size={ballSize}
           color={remote.color}
         />
@@ -330,7 +322,6 @@
       <PlayerController
         position={respawnPoints[respawnPoints.length - 1]}
         size={ballSize}
-        {camera}
         on:selected={() => {
           controls.enabled = false;
         }}
