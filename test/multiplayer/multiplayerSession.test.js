@@ -264,3 +264,39 @@ test("dispose removes transport subscriptions", async () => {
 
   assert.equal(session.state, CONNECTION_STATE.DISCONNECTED);
 });
+
+test("session uses the peer identity assigned by the transport", async () => {
+  class AssignedIdentityTransport extends InMemoryTransport {
+    async connect(options) {
+      await super.connect({ ...options, peerId: "transport-peer" });
+      return { peerId: "transport-peer" };
+    }
+  }
+
+  const session = new MultiplayerSession({
+    transport: new AssignedIdentityTransport(),
+    createId: createIdGenerator("message"),
+  });
+
+  await session.connect({ roomId: "room", peerId: "requested-peer" });
+  const message = session.sendReliable("game.score", { score: 1 });
+
+  assert.equal(message.senderId, "transport-peer");
+});
+
+test("session accepts transport-assigned identity without a requested peer id", async () => {
+  class AssignedIdentityTransport extends InMemoryTransport {
+    async connect({ roomId }) {
+      return super.connect({ roomId, peerId: "transport-peer" });
+    }
+  }
+
+  const session = new MultiplayerSession({
+    transport: new AssignedIdentityTransport(),
+  });
+
+  await session.connect({ roomId: "room" });
+
+  assert.equal(session.peerId, "transport-peer");
+});
+

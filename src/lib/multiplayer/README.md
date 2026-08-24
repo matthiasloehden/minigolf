@@ -29,3 +29,11 @@ Initial room synchronization is intentionally explicit through `requestState()`.
 ## Testing
 
 `InMemoryTransport` provides deterministic room and peer behavior without a real network. It is used to test the same session contract that a WebRTC transport will implement later, including disconnect and reconnect scenarios.
+
+## WebRTC transport
+
+`TrysteroTransport` is the first production adapter. It uses Trystero's default Nostr strategy for peer discovery and maps Trystero rooms/actions onto the same transport contract used by the in-memory implementation. Game and session code therefore do not import Trystero directly.
+
+Trystero assigns its own WebRTC peer identity. `connect()` returns that identity and `MultiplayerSession` uses it for protocol messages instead of assuming a caller-provided ID is also the network ID.
+
+Browser `offline`/`online` events are exposed as `reconnecting`/`connected` transport states. Trystero handles relay reconnection itself; the session layer remains responsible for requesting a fresh state snapshot after connectivity returns.

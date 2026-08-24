@@ -39,7 +39,8 @@
     "gsap": "^3.12.2",
     "jszip": "^3.10.1",
     "simplex-noise": "^4.0.3",
-    "three": "^0.155.0"
+    "three": "^0.155.0",
+    "trystero": "0.25.3"
   },
   "engines": {
     "node": "24.x"
